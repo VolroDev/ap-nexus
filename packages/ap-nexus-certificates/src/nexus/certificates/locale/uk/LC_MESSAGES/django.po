@@ -1,0 +1,115 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+
+msgid "Nexus: certificates"
+msgstr "Nexus: сертифікати"
+
+msgid "Active"
+msgstr "Діє"
+
+msgid "Expires soon"
+msgstr "Скоро мине"
+
+msgid "Expired"
+msgstr "Прострочений"
+
+msgid "Not valid yet"
+msgstr "Ще не діє"
+
+msgid "Rail counterparty"
+msgstr "Залізничний контрагент"
+
+msgid "EDRPOU"
+msgstr "ЄДРПОУ"
+
+msgid "UZ payer code"
+msgstr "Код платника УЗ"
+
+msgid "Valid from"
+msgstr "Дійсний з"
+
+msgid "Valid to"
+msgstr "Дійсний по"
+
+msgid "Serial number"
+msgstr "Серійний номер"
+
+msgid "Name in the certificate"
+msgstr "Ім'я в сертифікаті"
+
+msgid "Issuer"
+msgstr "Видавець"
+
+msgid "SHA-256 fingerprint"
+msgstr "Відбиток SHA-256"
+
+msgid "Encrypted password"
+msgstr "Зашифрований пароль"
+
+msgid "Certificate"
+msgstr "Сертифікат"
+
+msgid "Certificates"
+msgstr "Сертифікати"
+
+msgid "Can view certificate passwords"
+msgstr "Може переглядати паролі сертифікатів"
+
+msgid "NEXUS_PASSWORD_KEY is not set. Run: manage.py generate_password_key"
+msgstr "Не задано NEXUS_PASSWORD_KEY. Виконай: manage.py generate_password_key"
+
+msgid "NEXUS_PASSWORD_KEY has a wrong format."
+msgstr "NEXUS_PASSWORD_KEY має неправильний формат."
+
+msgid "Status"
+msgstr "Стан"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Show"
+msgstr "Показати"
+
+msgid "Encrypted with another key: import the archive again"
+msgstr "Зашифровано іншим ключем: завантаж архів ще раз"
+
+msgid "the file has no owner certificate"
+msgstr "у файлі немає сертифіката власника"
+
+msgid "the file is too large"
+msgstr "файл завеликий"
+
+msgid "the archive is password protected"
+msgstr "архів захищено паролем, розпакуй його вручну"
+
+msgid "there is no .pfx file in the archive"
+msgstr "в архіві немає файлу .pfx"
+
+msgid "no password from the archive fits or the file is damaged"
+msgstr "жоден пароль з архіву не підійшов або файл пошкоджено"
+
+msgid "there is no text file with the password"
+msgstr "немає txt-файлу з паролем"
+
+msgid "This is not a ZIP archive."
+msgstr "Це не ZIP-архів."
+
+msgid "created"
+msgstr "створено"
+
+msgid "updated"
+msgstr "оновлено"
+
+msgid "Import archives"
+msgstr "Імпорт архівів"
+
+msgid "Rail counterparties"
+msgstr "Залізничні контрагенти"
+
+msgid "Ukrainian"
+msgstr "Українська"
+
+msgid "English"
+msgstr "Англійська"

@@ -1,0 +1,59 @@
+[project]
+name = "ap-nexus-workspace"
+version = "0.1.0"
+description = "Надбудова Nexus над ap-rail"
+requires-python = ">=3.13, <3.15"
+dependencies = [
+    "ap-nexus-certificates",
+    "django>=6.0",
+    "pydantic-settings>=2.14.2",
+    "python-dotenv>=1.2.2",
+    "requests>=2.32.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+ap-nexus-certificates = { workspace = true }
+
+[[tool.uv.index]]
+name = "ap"
+url = "https://registry.app.artport.pro/repository/ap-engine/simple/"
+default = true
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+
+[dependency-groups]
+dev = [
+    "ap-engine-dev>=0.7.1",
+    "pytest>=8.0",
+    "pytest-django>=4.12.0",
+    "ruff>=0.15.16",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+testpaths = ["packages"]
+pythonpath = [".", "packages/ap-nexus-certificates/src"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+exclude = [".venv", "**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*.py" = ["E402", "F403", "F405"]
+
+[tool.architecture-linter]
+target_dirs = ["packages"]

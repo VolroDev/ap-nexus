@@ -1,0 +1,26 @@
+# Ключі, паролі та дані клієнтів - ніколи не комітити
+.env
+*.pfx
+*.p12
+*.pem
+*.key
+*.zip
+*_Psw.txt
+*.db
+*.sqlite3*
+*.xls
+*.xlsx
+backups/
+media/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+staticfiles/
+.idea/
+.vscode/
