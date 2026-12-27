@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 
+from .forms import CertificateForm
 from .models import Certificate
 from .pages import CertificateImportPage
 from .repositories import CertificateRepository
@@ -31,6 +32,7 @@ class CertificateStatusFilter(admin.SimpleListFilter):
 
 @admin.register(Certificate)
 class CertificateAdmin(CatalogModelAdmin):
+    form = CertificateForm
     import_page_class = CertificateImportPage
 
     list_display = [
@@ -43,7 +45,10 @@ class CertificateAdmin(CatalogModelAdmin):
         "rail_counterparty",
         "issuer",
     ]
-    list_filter = [CertificateStatusFilter]
+    list_filter = [
+        CertificateStatusFilter,
+        ("payer_code", admin.EmptyFieldListFilter),
+    ]
     list_select_related = ["rail_counterparty"]
     search_fields = [
         "name",
@@ -52,9 +57,9 @@ class CertificateAdmin(CatalogModelAdmin):
         "serial_number",
         "common_name",
     ]
-    autocomplete_fields = ["rail_counterparty"]
     # Реквізити з сертифіката лише для читання: їх змінює тільки імпорт.
     readonly_fields = [
+        "rail_counterparty",
         "company_reg_number",
         "valid_from",
         "valid_to",
@@ -71,9 +76,9 @@ class CertificateAdmin(CatalogModelAdmin):
             {
                 "fields": [
                     "name",
+                    "payer_code",
                     "rail_counterparty",
                     "company_reg_number",
-                    "payer_code",
                     ("valid_from", "valid_to", "status_text"),
                     "show_password",
                 ]
@@ -92,10 +97,9 @@ class CertificateAdmin(CatalogModelAdmin):
     def has_add_permission(self, request):
         return False
 
-    # Після збереження форми пробує знайти контрагента за ЄДРПОУ.
+    # Визначає контрагента за кодом платника перед записом.
     def save_model(self, request, obj, form, change):
-        if "rail_counterparty" not in form.changed_data:
-            CertificateService().link_counterparty(obj)
+        CertificateService().link_counterparty(obj)
         super().save_model(request, obj, form, change)
 
     # Ховає поле пароля від тих, хто не має окремого права.

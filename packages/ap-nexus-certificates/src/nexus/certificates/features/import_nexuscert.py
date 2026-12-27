@@ -15,7 +15,9 @@ class NexusCertReport:
     created: int = 0
     updated: int = 0
     without_password: list[str] = field(default_factory=list)
-    without_counterparty: list[str] = field(default_factory=list)
+    without_payer_code: list[str] = field(default_factory=list)
+    without_organization: list[str] = field(default_factory=list)
+    conflicts: list[str] = field(default_factory=list)
 
 
 class ImportNexusCertUseCase:
@@ -34,8 +36,12 @@ class ImportNexusCertUseCase:
             report.updated += not created
             if data.password is None:
                 report.without_password.append(str(certificate))
-            if certificate.rail_counterparty_id is None:
-                report.without_counterparty.append(str(certificate))
+            if not certificate.payer_code:
+                report.without_payer_code.append(str(certificate))
+            elif certificate.rail_counterparty_id is None:
+                report.conflicts.append(f"{certificate}: {certificate.payer_code}")
+            elif certificate.rail_counterparty.counterparty_id is None:
+                report.without_organization.append(str(certificate))
         if dry_run:
             transaction.set_rollback(True)
         return report

@@ -9,6 +9,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.urls import reverse
+from nexus.certificates.entities.cat_certificate.exceptions import (
+    PayerCodeConflictError,
+)
 from nexus.certificates.entities.cat_certificate.models import Certificate
 from nexus.certificates.entities.cat_certificate.repositories import (
     CertificateRepository,
@@ -19,19 +22,10 @@ from nexus.certificates.features.import_archive import CertificateArchiveImporte
 from rail.catalogs.entities.cat_rail_counterparty.models import RailCounterparty
 
 PASSWORD = "Pa=ss<1>"
-CODE = "12345678"
+CODE = "11112222"
 LIST_URL = "admin:nexus_certificates_certificate_changelist"
 
 pytestmark = pytest.mark.django_db
-
-
-# Створює залізничного контрагента з потрібним кодом ЄДРПОУ.
-def rail_counterparty(name="ТОВ Тест"):
-    owner = Counterparty.objects.filter(company_reg_number=CODE).first()
-    owner = owner or Counterparty.objects.create(name=name, company_reg_number=CODE)
-    return RailCounterparty.objects.create(
-        name=name, full_name=name, counterparty=owner
-    )
 
 
 # Імпортує архів і повертає записаний сертифікат.
@@ -75,12 +69,11 @@ def row(
 
 
 def test_archive_is_saved_and_password_is_nowhere_in_plain_text(archive):
-    counterparty = rail_counterparty()
     result = CertificateArchiveImporter().process_file("a.zip", archive)
     certificate = Certificate.objects.get()
 
     assert certificate.company_reg_number == CODE
-    assert certificate.rail_counterparty == counterparty
+    assert certificate.rail_counterparty is None
     assert CertificateService().get_password(certificate) == PASSWORD
     assert PASSWORD not in str(result)
     with connection.cursor() as cursor:
@@ -112,10 +105,73 @@ def test_bad_archive_writes_nothing(make, content):
     assert not Certificate.objects.exists()
 
 
-def test_counterparty_is_not_guessed_when_there_are_two(archive):
-    rail_counterparty()
-    rail_counterparty("ТОВ Тест, філія")
-    assert load(archive).rail_counterparty is None
+def test_one_organization_has_counterparty_per_payer_code(tmp_path):
+    path = tmp_path / "registry.db"
+    rows = [
+        row("a" * 64, payer="111"),
+        row("b" * 64, payer="222"),
+        row(
+            "c" * 64, payer="111", valid_to="2028-05-01"
+        ),  # продовження того ж договору
+        row("d" * 64, payer=""),
+    ]
+    nexuscert_db(path, rows, [(CODE, "ТОВ Тест")])
+    call_command("import_nexuscert", db=path)
+    call_command("import_nexuscert", db=path)
+
+    linked = {c.fingerprint[0]: c.rail_counterparty for c in Certificate.objects.all()}
+    assert linked["a"] == linked["c"] != linked["b"]
+    assert linked["d"] is None
+    assert {c.name for c in RailCounterparty.objects.all()} == {
+        "ТОВ Тест (111)",
+        "ТОВ Тест (222)",
+    }
+    assert Counterparty.objects.get().company_reg_number == CODE
+
+
+def test_wrong_code_gives_no_organization_but_still_protects_payer_code(make):
+    # 12345670 не проходить перевірку контрольної цифри ЄДРПОУ.
+    service = CertificateService()
+    certificate = load(make(code="12345670"))
+    certificate.payer_code = "111"
+    service.link_counterparty(certificate)
+    certificate.save()
+    assert certificate.rail_counterparty.counterparty is None
+    with pytest.raises(PayerCodeConflictError):
+        service.find_counterparty("111", CODE)
+
+
+def test_existing_ap_rail_counterparty_is_found_by_payer_data(archive):
+    existing = RailCounterparty.objects.create(name="Наявний", full_name="Наявний")
+    RailCounterparty.PayerData.objects.create(
+        owner=existing, data_code="111", account="1", iban="UA1", railway_id="1"
+    )
+    certificate = load(archive)
+    certificate.payer_code = "111"
+    CertificateService().link_counterparty(certificate)
+    assert certificate.rail_counterparty == existing
+    assert RailCounterparty.objects.count() == 1
+
+
+def test_payer_code_of_another_organization_is_rejected(client, make):
+    service = CertificateService()
+    first, second = load(make()), load(make(code="88887778"))
+    first.payer_code = "111"
+    service.link_counterparty(first)
+    first.save()
+
+    client.force_login(staff("view_certificate", "change_certificate"))
+    url = reverse("admin:nexus_certificates_certificate_change", args=[second.pk])
+    response = client.post(url, {"name": "Друга", "payer_code": "111"})
+    assert "належить іншій організації" in response.content.decode()
+    second.refresh_from_db()
+    assert second.payer_code == ""
+
+    assert client.post(url, {"name": "Друга", "payer_code": " 333 "}).status_code == 302
+    second.refresh_from_db()
+    assert second.payer_code == "333"
+    assert second.rail_counterparty.name == "Друга (333)"
+    assert second.rail_counterparty.counterparty.company_reg_number == "88887778"
 
 
 def test_status_and_filter_agree():

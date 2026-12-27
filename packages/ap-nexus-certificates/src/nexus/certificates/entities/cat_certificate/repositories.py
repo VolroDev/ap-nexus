@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from django.db.models import QuerySet
+from accounting.core.entities.cat_counterparty.enums import CounterpartyType
+from accounting.core.entities.cat_counterparty.models import (  # arch-ignore: ARCH003
+    Counterparty,
+)
+from django.core.exceptions import ValidationError
+from django.db.models import Q, QuerySet
 from rail.catalogs.entities.cat_rail_counterparty.models import (  # arch-ignore: ARCH003
     RailCounterparty,
 )
@@ -18,14 +23,65 @@ class CertificateRepository:
     def find(self, fingerprint: str) -> Certificate | None:
         return Certificate.all_objects.filter(fingerprint=fingerprint).first()
 
-    # Шукає залізничного контрагента за ЄДРПОУ. Якщо їх кілька, вибір за людиною.
-    def find_rail_counterparty(self, code: str) -> RailCounterparty | None:
+    # Шукає залізничних контрагентів за кодом платника УЗ (у нормі він один):
+    # у його платіжних даних ap-rail та в уже записаних сертифікатах.
+    def find_by_payer_code(self, code: str) -> list[RailCounterparty]:
+        return list(
+            RailCounterparty.objects.filter(
+                Q(payerdata__data_code=code) | Q(certificates__payer_code=code)
+            )
+            .select_related("counterparty")
+            .distinct()[:2]
+        )
+
+    # Повертає коди організації контрагента. Якщо організацію не вказано,
+    # бере їх з його сертифікатів.
+    def get_owner_codes(self, rail_counterparty: RailCounterparty) -> set[str]:
+        owner = rail_counterparty.counterparty
+        if owner is not None:
+            codes = {owner.company_reg_number, owner.TIN}
+        else:
+            codes = set(
+                Certificate.objects.filter(
+                    rail_counterparty=rail_counterparty
+                ).values_list("company_reg_number", flat=True)
+            )
+        return codes - {None, ""}
+
+    # Повертає організацію за ЄДРПОУ (8 цифр) або ІПН (10 цифр), за потреби створює.
+    # None, якщо код неправильний або організацію позначено на видалення.
+    def get_or_create_organization(self, code: str, name: str) -> Counterparty | None:
+        if len(code) == 10:
+            fields = {"TIN": code}
+            kind = CounterpartyType.PHYSICAL
+        else:
+            fields = {"company_reg_number": code}
+            kind = CounterpartyType.LEGAL
         if not code:
             return None
-        found = list(
-            RailCounterparty.objects.filter(counterparty__company_reg_number=code)[:2]
+        found = Counterparty.all_objects.filter(**fields).first()
+        if found is not None:
+            return None if found.is_deleted else found
+        organization = Counterparty(name=name[:100], counterparty_type=kind, **fields)
+        try:
+            organization.full_clean()
+        except ValidationError:
+            return None
+        organization.save()
+        return organization
+
+    # Створює залізничного контрагента. Код додано до назви, щоб розрізняти
+    # контрагентів однієї організації. PayerData тут не заповнюємо: ap-rail вимагає
+    # для неї ще рахунок, IBAN і код залізниці, а їх у сертифікаті немає.
+    def create_rail_counterparty(
+        self, name: str, payer_code: str, organization: Counterparty | None
+    ) -> RailCounterparty:
+        suffix = f" ({payer_code})"
+        return RailCounterparty.objects.create(
+            name=name[: 100 - len(suffix)] + suffix,
+            full_name=name,
+            counterparty=organization,
         )
-        return found[0] if len(found) == 1 else None
 
     # Відбирає сертифікати за станом; умови мають збігатися з Certificate.get_status().
     @staticmethod

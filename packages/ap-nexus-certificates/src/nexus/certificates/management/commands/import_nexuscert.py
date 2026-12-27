@@ -31,7 +31,12 @@ class Command(BaseCommand):
         self.stdout.write(f"Створено: {report.created}, оновлено: {report.updated}")
         for title, names in (
             ("Без пароля (завантаж архів ще раз)", report.without_password),
-            ("Не знайдено контрагента за ЄДРПОУ", report.without_counterparty),
+            (
+                "Без коду платника УЗ (вкажи його в довіднику)",
+                report.without_payer_code,
+            ),
+            ("Організацію не створено: перевір ЄДРПОУ", report.without_organization),
+            ("Код платника зайнятий іншим контрагентом", report.conflicts),
         ):
             if names:
                 self.stdout.write(f"{title}: {len(names)}")

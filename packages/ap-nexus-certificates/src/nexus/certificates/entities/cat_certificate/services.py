@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from django.utils.translation import gettext as _
+from rail.catalogs.entities.cat_rail_counterparty.models import (  # arch-ignore: ARCH003
+    RailCounterparty,
+)
+
+from .exceptions import PayerCodeConflictError
 from .models import Certificate
 from .repositories import CertificateRepository
 from .types import CertificateData
@@ -13,7 +19,7 @@ class CertificateService:
         self.repository = repository or CertificateRepository()
 
     # Створює або оновлює елемент за відбитком. Повертає (елемент, чи створено).
-    # Назва, код платника й контрагент, заповнені людиною, не перезаписуються.
+    # Назва й код платника, заповнені людиною, не перезаписуються.
     def save_from_data(self, data: CertificateData) -> tuple[Certificate, bool]:
         certificate = self.repository.find(data.fingerprint)
         created = certificate is None
@@ -39,19 +45,55 @@ class CertificateService:
             certificate.name = (
                 data.organization or data.company_reg_number or common_name
             )[:100] or data.serial_number
-        certificate.payer_code = certificate.payer_code or data.payer_code
-        self.link_counterparty(certificate)
+        certificate.payer_code = certificate.payer_code or data.payer_code.strip()
+        try:
+            self.link_counterparty(certificate)
+        except PayerCodeConflictError:
+            # Сертифікат важливіший за зв'язок: записуємо його без контрагента.
+            certificate.rail_counterparty = None
 
         certificate.full_clean()
         certificate.save()
         return certificate, created
 
-    # Підставляє залізничного контрагента за ЄДРПОУ, якщо його ще не вказано.
-    def link_counterparty(self, certificate: Certificate) -> None:
-        if certificate.rail_counterparty_id is None:
-            certificate.rail_counterparty = self.repository.find_rail_counterparty(
-                certificate.company_reg_number
+    # Шукає контрагента за кодом платника. None, якщо такого коду ще немає.
+    # Один ЄДРПОУ може мати кілька контрагентів, тому за ним пошук не ведеться.
+    def find_counterparty(
+        self, payer_code: str, company_reg_number: str
+    ) -> RailCounterparty | None:
+        if not payer_code:
+            return None
+        found = self.repository.find_by_payer_code(payer_code)
+        if not found:
+            return None
+        if len(found) > 1:
+            raise PayerCodeConflictError(
+                _("Several rail counterparties have the payer code %(code)s.")
+                % {"code": payer_code}
             )
+        owner_codes = self.repository.get_owner_codes(found[0])
+        if owner_codes and company_reg_number and company_reg_number not in owner_codes:
+            raise PayerCodeConflictError(
+                _("The payer code %(code)s belongs to another organization: %(name)s.")
+                % {"code": payer_code, "name": found[0]}
+            )
+        return found[0]
+
+    # Ставить контрагента за кодом платника; якщо такого немає, створює його.
+    def link_counterparty(self, certificate: Certificate) -> None:
+        code = certificate.payer_code
+        certificate.rail_counterparty = None
+        if not code:
+            return
+        certificate.rail_counterparty = self.find_counterparty(
+            code, certificate.company_reg_number
+        ) or self.repository.create_rail_counterparty(
+            certificate.name,
+            code,
+            self.repository.get_or_create_organization(
+                certificate.company_reg_number, certificate.name
+            ),
+        )
 
     # Повертає пароль; None, якщо його немає або ключ шифрування інший.
     def get_password(self, certificate: Certificate) -> str | None:

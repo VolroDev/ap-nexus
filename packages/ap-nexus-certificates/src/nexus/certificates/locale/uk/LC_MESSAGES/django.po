@@ -113,3 +113,12 @@ msgstr "Українська"
 
 msgid "English"
 msgstr "Англійська"
+
+msgid "Unique code of one UZ contract. The rail counterparty is found by it or created."
+msgstr "Унікальний код одного договору з УЗ. За ним знайдеться або створиться залізничний контрагент."
+
+msgid "Several rail counterparties have the payer code %(code)s."
+msgstr "Код платника %(code)s вказано в кількох залізничних контрагентів."
+
+msgid "The payer code %(code)s belongs to another organization: %(name)s."
+msgstr "Код платника %(code)s належить іншій організації: %(name)s."

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.serialization import (
 from cryptography.x509.oid import NameOID
 
 PASSWORD = "Pa=ss<1>"
-CODE = "12345678"
+CODE = "11112222"
 
 
 # Створює ZIP з вигаданим сертифікатом: як у KPD-UZ, код у полі O, пароль у CN.
