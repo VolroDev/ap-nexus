@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from accounting.core.entities.cat_counterparty.enums import CounterpartyType
 from accounting.core.entities.cat_counterparty.models import (  # arch-ignore: ARCH003
     Counterparty,
 )
@@ -51,12 +50,15 @@ class CertificateRepository:
     # Повертає організацію за ЄДРПОУ (8 цифр) або ІПН (10 цифр), за потреби створює.
     # None, якщо код неправильний або організацію позначено на видалення.
     def get_or_create_organization(self, code: str, name: str) -> Counterparty | None:
+        # Перелік беремо з поля моделі: у різних версіях ap-accounting-core
+        # він лежить у різних модулях.
+        counterparty_type = Counterparty._meta.get_field("counterparty_type").enum
         if len(code) == 10:
             fields = {"TIN": code}
-            kind = CounterpartyType.PHYSICAL
+            kind = counterparty_type.PHYSICAL
         else:
             fields = {"company_reg_number": code}
-            kind = CounterpartyType.LEGAL
+            kind = counterparty_type.LEGAL
         if not code:
             return None
         found = Counterparty.all_objects.filter(**fields).first()
