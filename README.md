@@ -11,8 +11,8 @@
 Потрібні [uv](https://docs.astral.sh/uv/) і доступ до приватного реєстру пакетів ArtPort, той самий, що для ap-rail.
 
 ```powershell
-$env:UV_INDEX_AP_USERNAME = "логін"
-$env:UV_INDEX_AP_PASSWORD = "пароль"
+$env:UV_INDEX_AP_USERNAME = 'твій_логін'
+$env:UV_INDEX_AP_PASSWORD = 'твій_пароль'
 uv sync
 Copy-Item .env.example .env
 uv run manage.py generate_password_key   # рядок з ключем встав у .env
